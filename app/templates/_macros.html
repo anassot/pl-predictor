@@ -1,0 +1,7 @@
+{% macro crest(team, size='') -%}
+{%- if team.crest -%}
+<img class="crest {{ size }}" src="{{ team.crest }}" alt="" loading="lazy">
+{%- else -%}
+<span class="badge {{ size }}" aria-hidden="true">{{ team.name[:3]|upper }}</span>
+{%- endif -%}
+{%- endmacro %}
