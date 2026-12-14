@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% from "_macros.html" import crest %}
+{% block title %}{{ r.home.name }} vs {{ r.away.name }} | Premier League Predictor{% endblock %}
+{% macro pct(x) %}{{ '%.0f' % (x * 100) }}%{% endmacro %}
+{% set lbl = {'W': 'W', 'D': 'D', 'L': 'L'} %}
+{% block content %}
+{% set p = r.prediction %}
+
+<section class="scoreboard">
+  <div class="wrap">
+    <h1 class="sr-only">{{ r.home.name }} vs {{ r.away.name }}</h1>
+    <div class="side home">
+      {{ crest(r.home, 'lg') }}
+      <div>
+        <span class="role">Home</span>
+        <span class="tname">{{ r.home.name }}</span>
+        <span class="meta">{{ r.home.position|ordinal }} place, {{ r.home.points }} points</span>
+      </div>
+    </div>
+    <div class="xg">
+      <div class="nums">{{ '%.1f' % p.xg_home }}<span class="dash">–</span>{{ '%.1f' % p.xg_away }}</div>
+      <small>expected goals</small>
+    </div>
+    <div class="side away">
+      {{ crest(r.away, 'lg') }}
+      <div>
+        <span class="role">Away</span>
+        <span class="tname">{{ r.away.name }}</span>
+        <span class="meta">{{ r.away.position|ordinal }} place, {{ r.away.points }} points</span>
+      </div>
+    </div>
+  </div>
+  <div class="wrap"><a class="back" href="{{ url_for('main.index', home=r.home.id, away=r.away.id) }}">Change teams</a></div>
+</section>
+
+<section class="odds">
+  <div class="wrap">
+    <h2 class="sr-only">Probabilities</h2>
+    <div class="pitch" role="img"
+         aria-label="{{ r.home.name }} win {{ pct(p.p_home) }}, draw {{ pct(p.p_draw) }}, {{ r.away.name }} win {{ pct(p.p_away) }}">
+      <div class="zone home" style="width: {{ '%.2f' % (p.p_home * 100) }}%"></div>
+      <div class="zone draw" style="width: {{ '%.2f' % (p.p_draw * 100) }}%"></div>
+      <div class="zone away" style="width: {{ '%.2f' % (p.p_away * 100) }}%"></div>
+    </div>
+    <div class="outcomes">
+      <div class="outcome home"><span class="pct">{{ pct(p.p_home) }}</span><span class="lbl">{{ r.home.name }} win</span></div>
+      <div class="outcome draw"><span class="pct">{{ pct(p.p_draw) }}</span><span class="lbl">Draw</span></div>
+      <div class="outcome away"><span class="pct">{{ pct(p.p_away) }}</span><span class="lbl">{{ r.away.name }} win</span></div>
+    </div>
+
+    <div class="facts">
+      <div class="fact"><b>{{ pct(p.over25) }}</b><span>Over 2.5 goals</span></div>
+      <div class="fact"><b>{{ pct(p.btts) }}</b><span>Both teams to score</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="report">
+  <div class="wrap report-grid">
+    <h2>What the numbers say</h2>
+    <div>
+      <p class="lead">{{ r.insights[0] }}</p>
+      <ul>{% for line in r.insights[1:] %}<li>{{ line }}</li>{% endfor %}</ul>
+    </div>
+  </div>
+</section>
+
+<section class="forms">
+  <div class="wrap">
+    <h2>Form over the last 5 league matches</h2>
+    <div class="forms-grid">
+      {% for side, team, rt in [('home', r.home, r.ratings.home), ('away', r.away, r.ratings.away)] %}
+      {% set f = r.form[side] %}
+      <article class="teamform">
+        <header>
+          {{ crest(team, 'sm') }}
+          <div><h3>{{ team.name }}</h3></div>
+        </header>
+        <div class="chips" aria-label="Latest results">
+          {% for res in f.string %}<span class="chip {{ res }}">{{ lbl[res] }}</span>{% endfor %}
+        </div>
+        <table class="compare">
+          <thead><tr><th scope="col"></th><th scope="col">Form</th><th scope="col">Season</th></tr></thead>
+          <tbody>
+            <tr><td>Points per game</td>
+              <td>{% if f.form.n %}<b>{{ '%.2f' % f.form.ppg }}</b><div class="meter"><i style="width: {{ f.form.ppg / 3 * 100 }}%"></i></div>{% else %}–{% endif %}</td>
+              <td>{% if f.season.n %}<b>{{ '%.2f' % f.season.ppg }}</b><div class="meter"><i style="width: {{ f.season.ppg / 3 * 100 }}%"></i></div>{% else %}–{% endif %}</td></tr>
+            <tr><td>Goals for-Goals against</td>
+              <td>{{ f.form.gf ~ '-' ~ f.form.ga if f.form.n else '–' }}</td>
+              <td>{{ f.season.gf ~ '-' ~ f.season.ga if f.season.n else '–' }}</td></tr>
+            <tr><td>Offensive rating</td><td>{{ '%.2f' % rt.att_form }}</td><td>{{ '%.2f' % rt.att_season }}</td></tr>
+            <tr><td>Defensive rating</td><td>{{ '%.2f' % rt.def_form }}</td><td>{{ '%.2f' % rt.def_season }}</td></tr>
+          </tbody>
+        </table>
+        <ul class="recent">
+          {% for m in f.last %}
+          <li>
+            <span class="chip sm {{ m.result }}">{{ lbl[m.result] }}</span>
+            <span>{{ 'vs' if m.venue == 'H' else '@' }} {{ m.opponent }}</span>
+            <span class="score">{{ m.gf }}-{{ m.ga }}</span>
+            <span class="when">{{ m.date.strftime('%d/%m') }}</span>
+          </li>
+          {% endfor %}
+        </ul>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endblock %}

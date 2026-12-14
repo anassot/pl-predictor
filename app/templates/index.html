@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% from "_macros.html" import crest %}
+{% block content %}
+<section class="hero">
+  <div class="wrap">
+    <h1>Which team wins?</h1>
+    <p>Pick a home and an away team. The model reads the current Premier League table and each team's form over its last 5 matches and gives an overall insight.</p>
+  </div>
+</section>
+
+<section class="picker">
+  <div class="wrap">
+    {% if error %}<div class="alert" role="alert">{{ error }}</div>{% endif %}
+
+    <form id="picker" method="get" action="{{ url_for('main.predict') }}">
+      <div class="fallback">
+        <label>Home team
+          <select name="home" required>
+            <option value="">Pick a team</option>
+            {% for t in teams_by_name %}<option value="{{ t.id }}" {{ 'selected' if t.id == sel_home }}>{{ t.name }} ({{ t.position|ordinal }})</option>{% endfor %}
+          </select>
+        </label>
+        <label>Away team
+          <select name="away" required>
+            <option value="">Pick a team</option>
+            {% for t in teams_by_name %}<option value="{{ t.id }}" {{ 'selected' if t.id == sel_away }}>{{ t.name }} ({{ t.position|ordinal }})</option>{% endfor %}
+          </select>
+        </label>
+      </div>
+
+      <div class="picker-js">
+        <div class="slots">
+          <button type="button" class="slot home is-active" data-side="home">
+            <span class="slot-crest"></span>
+            <span class="who"><span class="role">Home team</span><span class="name empty">Pick a team</span></span>
+          </button>
+          <span class="vs" aria-hidden="true">vs</span>
+          <button type="button" class="slot away" data-side="away">
+            <span class="slot-crest"></span>
+            <span class="who"><span class="role">Away team</span><span class="name empty">Pick a team</span></span>
+          </button>
+        </div>
+
+        <div class="grid-head">
+          <h2>The {{ teams_by_position|length }} teams, in table order</h2>
+          <p class="muted" id="hint" aria-live="polite">Pick the home team.</p>
+        </div>
+        <ul class="tiles">
+          {% for t in teams_by_position %}
+          <li>
+            <button type="button" class="tile" data-id="{{ t.id }}" data-name="{{ t.name }}" data-crest="{{ t.crest or '' }}" aria-pressed="false">
+              {{ crest(t, 'sm') }}
+              <span><span class="t-name">{{ t.name }}</span><span class="t-pos">{{ t.position|ordinal }} place</span></span>
+            </button>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+
+      <div class="submit-row">
+        <button class="btn" id="go" type="submit">See the prediction</button>
+      </div>
+    </form>
+  </div>
+</section>
+
+<script>
+(function () {
+  var form = document.getElementById('picker');
+  if (!form) return;
+  var selects = { home: form.elements['home'], away: form.elements['away'] };
+  var slots = { home: form.querySelector('.slot.home'), away: form.querySelector('.slot.away') };
+  var tiles = Array.prototype.slice.call(form.querySelectorAll('.tile'));
+  var go = document.getElementById('go');
+  var hint = document.getElementById('hint');
+  var active = !selects.home.value ? 'home' : (!selects.away.value ? 'away' : 'home');
+
+  function tileFor(id) { return tiles.filter(function (t) { return t.dataset.id === id; })[0]; }
+
+  function crestFor(t) {
+    if (t.dataset.crest) {
+      var img = document.createElement('img');
+      img.className = 'crest'; img.alt = ''; img.src = t.dataset.crest;
+      return img;
+    }
+    var b = document.createElement('span');
+    b.className = 'badge'; b.setAttribute('aria-hidden', 'true');
+    b.textContent = t.dataset.name.slice(0, 3).toUpperCase();
+    return b;
+  }
+
+  function emptyBadge() {
+    var b = document.createElement('span');
+    b.className = 'badge'; b.setAttribute('aria-hidden', 'true'); b.textContent = '?';
+    return b;
+  }
+
+  function render() {
+    ['home', 'away'].forEach(function (side) {
+      var t = tileFor(selects[side].value);
+      var slot = slots[side];
+      var holder = slot.querySelector('.slot-crest');
+      var name = slot.querySelector('.name');
+      holder.innerHTML = '';
+      if (t) {
+        holder.appendChild(crestFor(t));
+        name.textContent = t.dataset.name;
+        name.classList.remove('empty');
+      } else {
+        holder.appendChild(emptyBadge());
+        name.textContent = 'Pick a team';
+        name.classList.add('empty');
+      }
+      slot.classList.toggle('is-active', side === active);
+    });
+    var other = active === 'home' ? selects.away.value : selects.home.value;
+    tiles.forEach(function (t) {
+      var isHome = selects.home.value === t.dataset.id;
+      var isAway = selects.away.value === t.dataset.id;
+      t.classList.toggle('is-home', isHome);
+      t.classList.toggle('is-away', isAway);
+      t.setAttribute('aria-pressed', (isHome || isAway) ? 'true' : 'false');
+      t.setAttribute('aria-disabled', (other && t.dataset.id === other) ? 'true' : 'false');
+    });
+    var ready = selects.home.value && selects.away.value;
+    go.disabled = !ready;
+    hint.textContent = ready ? 'Ready. Press "See the prediction" or change a team.'
+      : (active === 'home' ? 'Pick the home team.' : 'Now pick the away team.');
+  }
+
+  tiles.forEach(function (t) {
+    t.addEventListener('click', function () {
+      if (t.getAttribute('aria-disabled') === 'true') return;
+      selects[active].value = t.dataset.id;
+      if (active === 'home') active = 'away';
+      else if (!selects.home.value) active = 'home';
+      render();
+    });
+  });
+  Object.keys(slots).forEach(function (side) {
+    slots[side].addEventListener('click', function () { active = side; render(); });
+  });
+  render();
+})();
+</script>
+{% endblock %}
